@@ -1,0 +1,24 @@
+name: Daily Prize Bond Check
+
+on:
+  schedule:
+    # Run every day at 6:00 AM UTC (11:00 AM Pakistan time)
+    - cron: '0 6 * * *'
+  workflow_dispatch:  # Allow manual trigger
+
+jobs:
+  check-bonds:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Trigger Prize Bond Check
+        run: |
+          curl -X POST \
+            -H "Content-Type: application/json" \
+            -H "X-API-Key: ${{ secrets.SCHEDULER_API_KEY }}" \
+            -d '{"force": false}' \
+            https://prize-bond-pro.onrender.com/api/trigger-check
+        continue-on-error: true
+      
+      - name: Log Result
+        run: echo "Prize bond check triggered at $(date)"

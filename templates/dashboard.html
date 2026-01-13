@@ -158,6 +158,34 @@
             </div>
         </div>
 
+        <!-- Email Notifications Section -->
+        <div class="glass rounded-2xl p-6 mb-8">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h2 class="text-xl font-semibold">📧 Email Notifications</h2>
+                    <p class="text-slate-400 text-sm mt-1">Get notified when a new draw happens and your bonds are
+                        checked automatically</p>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="notificationToggle" class="sr-only peer" {{ 'checked' if
+                        notifications_enabled else '' }} onchange="toggleNotifications()">
+                    <div
+                        class="w-14 h-7 bg-slate-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:start-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-green-500">
+                    </div>
+                    <span id="notificationStatus" class="ms-3 text-sm font-medium text-slate-300">{{ 'ON' if
+                        notifications_enabled else 'OFF' }}</span>
+                </label>
+            </div>
+            <div id="notificationInfo"
+                class="mt-4 p-4 bg-blue-500/10 rounded-xl border border-blue-500/20 {{ '' if notifications_enabled else 'hidden' }}">
+                <p class="text-blue-300 text-sm">
+                    ✓ Your email: <strong>{{ user.email }}</strong><br>
+                    ✓ We'll check your bonds when new draws are released<br>
+                    ✓ You'll receive an email with your results
+                </p>
+            </div>
+        </div>
+
         <!-- Check Bonds Section -->
         <div class="glass rounded-2xl p-6 mb-8">
             <h2 class="text-xl font-semibold mb-4">Check My Bonds</h2>
@@ -379,6 +407,34 @@
                 `;
                 tbody.appendChild(tr);
             });
+        }
+
+        async function toggleNotifications() {
+            const checkbox = document.getElementById('notificationToggle');
+            const status = document.getElementById('notificationStatus');
+            const info = document.getElementById('notificationInfo');
+            const enabled = checkbox.checked;
+
+            try {
+                const response = await fetch('/api/notifications', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ enabled })
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    status.innerText = enabled ? 'ON' : 'OFF';
+                    if (enabled) {
+                        info.classList.remove('hidden');
+                    } else {
+                        info.classList.add('hidden');
+                    }
+                }
+            } catch (e) {
+                checkbox.checked = !enabled;
+                alert('Failed to update notification settings');
+            }
         }
     </script>
 </body>

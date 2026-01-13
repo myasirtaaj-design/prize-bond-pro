@@ -104,7 +104,44 @@ def index():
 def dashboard():
     bond_counts = database.get_bond_counts(current_user.id)
     bonds = database.get_user_bonds(current_user.id)
-    return render_template('dashboard.html', user=current_user, bond_counts=bond_counts, bonds=bonds)
+    notifications_enabled = database.get_notification_settings(current_user.id)
+    return render_template('dashboard.html', user=current_user, bond_counts=bond_counts, bonds=bonds, notifications_enabled=notifications_enabled)
+
+# ===============================
+# NOTIFICATION SETTINGS API
+# ===============================
+
+@app.route('/api/notifications', methods=['GET'])
+@login_required
+def get_notification_settings():
+    enabled = database.get_notification_settings(current_user.id)
+    return jsonify({'success': True, 'enabled': enabled})
+
+@app.route('/api/notifications', methods=['POST'])
+@login_required
+def update_notification_settings():
+    data = request.json
+    enabled = data.get('enabled', True)
+    database.update_notification_settings(current_user.id, enabled)
+    return jsonify({'success': True, 'enabled': enabled})
+
+@app.route('/api/trigger-check', methods=['POST'])
+def trigger_scheduled_check():
+    """Endpoint to trigger scheduled check (called by cron job or manually)."""
+    # Simple API key protection
+    import os
+    api_key = request.headers.get('X-API-Key') or request.args.get('key')
+    expected_key = os.environ.get('SCHEDULER_API_KEY', 'prizebond-scheduler-2024')
+    
+    if api_key != expected_key:
+        return jsonify({'success': False, 'error': 'Invalid API key'}), 401
+    
+    from scheduler import run_scheduled_check
+    draw_date = request.json.get('draw_date') if request.json else None
+    force = request.json.get('force', False) if request.json else False
+    
+    result = run_scheduled_check(draw_date=draw_date, force=force)
+    return jsonify(result)
 
 # ===============================
 # BOND MANAGEMENT API

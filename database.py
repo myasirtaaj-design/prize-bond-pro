@@ -23,7 +23,23 @@ def init_db():
             username TEXT UNIQUE NOT NULL,
             email TEXT UNIQUE NOT NULL,
             password_hash TEXT NOT NULL,
+            notifications_enabled INTEGER DEFAULT 1,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+    
+    # Add notifications_enabled column if not exists (for existing databases)
+    try:
+        cursor.execute('ALTER TABLE users ADD COLUMN notifications_enabled INTEGER DEFAULT 1')
+    except sqlite3.OperationalError:
+        pass  # Column already exists
+    
+    # Processed draws table (to track which draws have been checked)
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS processed_draws (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            draw_date TEXT UNIQUE NOT NULL,
+            processed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
     
@@ -157,6 +173,59 @@ def get_bond_counts(user_id):
     counts = {row['category']: row['count'] for row in cursor.fetchall()}
     conn.close()
     return counts
+
+# Notification functions
+def get_notification_settings(user_id):
+    """Get user's notification settings."""
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute('SELECT notifications_enabled FROM users WHERE id = ?', (user_id,))
+    result = cursor.fetchone()
+    conn.close()
+    return bool(result['notifications_enabled']) if result else False
+
+def update_notification_settings(user_id, enabled):
+    """Update user's notification settings."""
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute('UPDATE users SET notifications_enabled = ? WHERE id = ?', (1 if enabled else 0, user_id))
+    conn.commit()
+    conn.close()
+    return True
+
+def get_users_with_notifications():
+    """Get all users who have notifications enabled and have bonds."""
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute('''
+        SELECT DISTINCT u.id, u.username, u.email 
+        FROM users u 
+        INNER JOIN bonds b ON u.id = b.user_id 
+        WHERE u.notifications_enabled = 1
+    ''')
+    users = [dict(row) for row in cursor.fetchall()]
+    conn.close()
+    return users
+
+def is_draw_processed(draw_date):
+    """Check if a draw has already been processed."""
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute('SELECT id FROM processed_draws WHERE draw_date = ?', (draw_date,))
+    result = cursor.fetchone()
+    conn.close()
+    return result is not None
+
+def mark_draw_processed(draw_date):
+    """Mark a draw as processed."""
+    conn = get_db()
+    cursor = conn.cursor()
+    try:
+        cursor.execute('INSERT INTO processed_draws (draw_date) VALUES (?)', (draw_date,))
+        conn.commit()
+    except sqlite3.IntegrityError:
+        pass  # Already processed
+    conn.close()
 
 # Initialize database on import
 if __name__ == '__main__':
