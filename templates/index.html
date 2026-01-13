@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prize Bond Pro v2.0</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .glass-input {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+
+        .glass-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            background: rgba(0, 0, 0, 0.4);
+        }
+
+        .text-gradient {
+            background: linear-gradient(to right, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+
+        .winner-banner {
+            background: linear-gradient(135deg, #22c55e20 0%, #10b98120 100%);
+            border: 2px solid #22c55e;
+        }
+
+        .result-table th {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 12px 8px;
+            text-align: left;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .result-table td {
+            padding: 12px 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .result-table tr.winner {
+            background: linear-gradient(90deg, rgba(34, 197, 94, 0.2) 0%, rgba(16, 185, 129, 0.1) 100%);
+        }
+
+        .loader {
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-top: 2px solid #3b82f6;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body class="p-6 md:p-12 flex flex-col items-center">
+
+    <header class="w-full max-w-7xl flex justify-between items-center mb-10">
+        <div class="text-center flex-grow">
+            <h1 class="text-5xl font-bold mb-2 tracking-tight text-gradient">Prize Bond Pro</h1>
+            <p class="text-slate-400">Official Checker via Savings.gov.pk</p>
+        </div>
+        <a href="/login"
+            class="glass px-6 py-3 rounded-xl text-blue-400 hover:text-white hover:bg-blue-600 transition-all font-semibold">
+            Sign In →
+        </a>
+    </header>
+
+    <main class="w-full max-w-7xl">
+
+        <!-- Input Panel -->
+        <div class="glass rounded-2xl p-8 mb-8">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-2">Category</label>
+                    <select id="category" class="glass-input w-full rounded-lg px-4 py-3" onchange="loadDates()">
+                        <option value="100">Rs. 100</option>
+                        <option value="200">Rs. 200</option>
+                        <option value="750">Rs. 750</option>
+                        <option value="1500" selected>Rs. 1500</option>
+                        <option value="7500">Rs. 7500</option>
+                        <option value="15000">Rs. 15000</option>
+                        <option value="25000">Rs. 25000 (Premium)</option>
+                        <option value="40000">Rs. 40000 (Premium)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-2">Draw Date</label>
+                    <select id="drawDate" class="glass-input w-full rounded-lg px-4 py-3">
+                        <option value="">Loading dates...</option>
+                    </select>
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-sm font-medium text-slate-300 mb-2">Your Bond Numbers</label>
+                    <input type="text" id="bondNumbers" placeholder="Enter numbers: 123456, 789012, 345678..."
+                        class="glass-input w-full rounded-lg px-4 py-3">
+                </div>
+            </div>
+            <button id="checkBtn" onclick="checkOfficial()"
+                class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-4 rounded-xl transition-all shadow-lg shadow-blue-500/30">
+                Check via Savings.gov.pk
+            </button>
+        </div>
+
+        <!-- Winner Banner (hidden by default) -->
+        <div id="winnerBanner" class="hidden winner-banner rounded-2xl p-6 mb-8 text-center">
+            <h2 class="text-2xl font-bold text-green-400 mb-2">🎉 YOU WON! Please see below the result 🎉</h2>
+        </div>
+
+        <!-- Results Table -->
+        <div id="resultsContainer" class="hidden glass rounded-2xl p-8">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-semibold">Results</h2>
+                <span id="matchCount" class="bg-green-500/20 text-green-400 text-sm px-4 py-2 rounded-full">0 Winners
+                    Found</span>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="result-table w-full">
+                    <thead>
+                        <tr class="text-slate-400">
+                            <th>Prize Category</th>
+                            <th>Prize Bond Number</th>
+                            <th>Prize Amount</th>
+                            <th>Draw Place</th>
+                            <th>Draw No</th>
+                            <th>Draw Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resultsBody">
+                        <!-- Results will be inserted here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDates();
+        });
+
+        async function loadDates() {
+            const category = document.getElementById('category').value;
+            const dateSelect = document.getElementById('drawDate');
+
+            dateSelect.innerHTML = '<option value="">Loading...</option>';
+
+            try {
+                const response = await fetch('/api/dates', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ category })
+                });
+                const data = await response.json();
+
+                dateSelect.innerHTML = '';
+
+                if (data.success && data.dates && data.dates.length > 0) {
+                    data.dates.forEach(d => {
+                        const opt = document.createElement('option');
+                        opt.value = d.value;
+                        opt.innerText = d.label;
+                        dateSelect.appendChild(opt);
+                    });
+                } else {
+                    dateSelect.innerHTML = '<option value="">No dates found</option>';
+                }
+            } catch (e) {
+                console.error('Error loading dates:', e);
+                dateSelect.innerHTML = '<option value="">Error loading dates</option>';
+            }
+        }
+
+        async function checkOfficial() {
+            const category = document.getElementById('category').value;
+            const date_id = document.getElementById('drawDate').value;
+            const bondsRaw = document.getElementById('bondNumbers').value;
+
+            if (!bondsRaw.trim()) {
+                alert("Please enter your bond numbers.");
+                return;
+            }
+            if (!date_id) {
+                alert("Please select a draw date.");
+                return;
+            }
+
+            const bonds = bondsRaw.split(/[\s,]+/).filter(x => /^\d+$/.test(x.trim())).map(x => x.trim());
+
+            if (bonds.length === 0) {
+                alert("No valid bond numbers found.");
+                return;
+            }
+
+            const btn = document.getElementById('checkBtn');
+            const originalText = btn.innerText;
+            btn.innerHTML = `<span class="loader"></span> Checking ${bonds.length} bonds...`;
+            btn.disabled = true;
+
+            try {
+                const response = await fetch('/api/check-official', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ category, date_id, bonds })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    renderResults(data.results, data.total_winners);
+                } else {
+                    alert(data.message || "An error occurred.");
+                }
+
+            } catch (e) {
+                console.error('Check error:', e);
+                alert("Failed to connect to backend.");
+            } finally {
+                btn.innerText = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        function renderResults(items, winnerCount) {
+            const container = document.getElementById('resultsContainer');
+            const tbody = document.getElementById('resultsBody');
+            const matchBadge = document.getElementById('matchCount');
+            const winnerBanner = document.getElementById('winnerBanner');
+
+            matchBadge.innerText = `${winnerCount} Winners Found`;
+
+            // Show/hide winner banner
+            if (winnerCount > 0) {
+                winnerBanner.classList.remove('hidden');
+            } else {
+                winnerBanner.classList.add('hidden');
+            }
+
+            container.classList.remove('hidden');
+            tbody.innerHTML = '';
+
+            // Sort: Winners first
+            items.sort((a, b) => (a.status === 'WINNER' ? -1 : 1));
+
+            items.forEach(item => {
+                const isWinner = item.status === 'WINNER';
+                const tr = document.createElement('tr');
+                tr.className = isWinner ? 'winner' : 'opacity-50';
+
+                tr.innerHTML = `
+                    <td class="font-semibold ${isWinner ? 'text-green-400' : 'text-slate-400'}">${item.prize_category || '-'}</td>
+                    <td class="font-mono text-lg ${isWinner ? 'text-green-300 font-bold' : ''}">${item.number}</td>
+                    <td class="${isWinner ? 'text-yellow-400 font-semibold' : ''}">${item.prize_amount || '-'}</td>
+                    <td>${item.draw_place || '-'}</td>
+                    <td>${item.draw_no || '-'}</td>
+                    <td>${item.draw_date || '-'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+    </script>
+</body>
+
+</html>
